@@ -1,0 +1,678 @@
+{
+  "pack_version": "0.1.0",
+  "notes": "Fingerprint pack for criteria F2/F3/F4 (RUBRIC-v0.1, G7/G8/G10). All patterns are plain literal strings for a grep-based engine (JS RegExp compatible, no backrefs). Empty arrays mean no real integration surface exists — do not invent one. Categories: analytics | crash-reporting | ads | session-replay | update-check | error-tracking.",
+  "signals": [
+    {
+      "id": "sentry",
+      "vendor": "Sentry",
+      "category": "error-tracking",
+      "ecosystems": {
+        "npm": ["@sentry/browser", "@sentry/node", "@sentry/react", "@sentry/nextjs", "@sentry/vue", "@sentry/tracing"],
+        "import_patterns": ["from '@sentry", "require('@sentry", "Sentry.init(", "import * as Sentry"],
+        "file_patterns": ["sentry.properties", ".sentryclirc"],
+        "gradle": ["io.sentry:sentry-android", "io.sentry:sentry-java", "io.sentry:sentry"],
+        "pip": ["sentry-sdk"],
+        "go": ["github.com/getsentry/sentry-go"],
+        "cocoapods": ["Sentry", "sentry-cocoa"],
+        "html_patterns": ["browser.sentry-cdn.com", "loader.sentry-cdn.com"],
+        "network_endpoints": ["sentry.io/api", ".ingest.sentry.io", "sentry_key="]
+      },
+      "docs_hint": "https://docs.sentry.io",
+      "typical_opt_out": ["Sentry.init({ enabled: false }) or DSN-unset gate", "Sentry.close()", "consent gate before Sentry.init"],
+      "note": "Self-hosted Sentry uses operator DSNs — detect via 'sentry_key=' query param or a dsn: init option instead of sentry.io domains."
+    },
+    {
+      "id": "posthog-js",
+      "vendor": "PostHog",
+      "category": "analytics",
+      "ecosystems": {
+        "npm": ["posthog-js", "posthog-node", "posthog-react-native", "posthog-ai"],
+        "import_patterns": ["from 'posthog-js'", "from 'posthog-node'", "require('posthog-js')", "posthog.init("],
+        "file_patterns": [],
+        "gradle": ["com.posthog.android:posthog"],
+        "pip": ["posthog"],
+        "go": ["github.com/posthog/posthog-go"],
+        "cocoapods": ["PostHog"],
+        "html_patterns": ["us.posthog.com/static/array.js", "eu.posthog.com/static/array.js"],
+        "network_endpoints": ["app.posthog.com", "us.posthog.com", "eu.posthog.com"]
+      },
+      "docs_hint": "https://posthog.com/docs",
+      "typical_opt_out": ["posthog.opt_out_capturing()", "consent gate before posthog.init()", "self-hosted host config (data stays with operator)"],
+      "note": "Self-hosted instances configured via posthog.init host option — no fixed domain; match on init call."
+    },
+    {
+      "id": "google-analytics-gtag",
+      "vendor": "Google Analytics",
+      "category": "analytics",
+      "ecosystems": {
+        "npm": ["react-ga", "react-ga4", "@next/third-parties"],
+        "import_patterns": ["gtag('config'", "gtag('js'", "ga('create'", "ga('send'", "dataLayer.push("],
+        "file_patterns": [],
+        "gradle": [],
+        "pip": [],
+        "go": [],
+        "cocoapods": [],
+        "html_patterns": ["googletagmanager.com/gtag/js", "google-analytics.com/analytics.js", "google-analytics.com/ga.js"],
+        "network_endpoints": ["google-analytics.com", "region1.google-analytics.com", "/g/collect"]
+      },
+      "docs_hint": "https://support.google.com/analytics",
+      "typical_opt_out": ["window['ga-disable-MEASUREMENT_ID'] = true (detect string: ga-disable-)", "gtag('consent', 'default', { analytics_storage: 'denied' })", "consent gate before loading gtag.js"],
+      "note": "'UA-' measurement IDs are legacy Universal Analytics only; do not treat absence as absence-of-GA — match the loader strings. dataLayer is shared with GTM; GTM presence implies tag inventory is not statically verifiable."
+    },
+    {
+      "id": "google-tag-manager",
+      "vendor": "Google Tag Manager",
+      "category": "analytics",
+      "ecosystems": {
+        "npm": ["react-gtm-module", "@next/third-parties"],
+        "import_patterns": ["dataLayer.push(", "GTM-"],
+        "file_patterns": [],
+        "gradle": [],
+        "pip": [],
+        "go": [],
+        "cocoapods": [],
+        "html_patterns": ["googletagmanager.com/gtm.js?id=", "googletagmanager.com/ns.html?id="],
+        "network_endpoints": ["googletagmanager.com/gtm.js", "googletagmanager.com/ns.html"]
+      },
+      "docs_hint": "https://developers.google.com/tag-platform/tag-manager",
+      "typical_opt_out": ["consent mode default-denied: gtag('consent', 'default', { ad_storage: 'denied', analytics_storage: 'denied'", "do not inject container"],
+      "note": "A GTM container can load arbitrary tags at runtime. Presence of GTM = tag inventory UNVERIFIABLE statically; flag for manual review of the live container."
+    },
+    {
+      "id": "cloudflare-web-analytics",
+      "vendor": "Cloudflare Web Analytics",
+      "category": "analytics",
+      "ecosystems": {
+        "npm": [],
+        "import_patterns": [],
+        "file_patterns": [],
+        "gradle": [],
+        "pip": [],
+        "go": [],
+        "cocoapods": [],
+        "html_patterns": ["static.cloudflareinsights.com/beacon.min.js", "data-cf-beacon"],
+        "network_endpoints": ["cloudflareinsights.com"]
+      },
+      "docs_hint": "https://developers.cloudflare.com/analytics/web-analytics/",
+      "typical_opt_out": ["site operator removes the beacon snippet", "no visitor-side opt-out (cookie-free by design)"],
+      "note": "PILOT CATCH: two beacon.min.js script tags with data-cf-beacon tokens on a site whose policy claimed no analytics. Cookie-free does not mean non-telemetry — it is still phone-home and must be declared (F2/G7)."
+    },
+    {
+      "id": "mixpanel",
+      "vendor": "Mixpanel",
+      "category": "analytics",
+      "ecosystems": {
+        "npm": ["mixpanel", "mixpanel-browser"],
+        "import_patterns": ["mixpanel.init(", "from 'mixpanel-browser'", "require('mixpanel-browser')"],
+        "file_patterns": [],
+        "gradle": ["com.mixpanel.android:mixpanel-android"],
+        "pip": ["mixpanel"],
+        "go": ["github.com/mixpanel/mixpanel-go"],
+        "cocoapods": ["Mixpanel"],
+        "html_patterns": ["cdn.mxpnl.com/libs/mixpanel-2-latest.min.js"],
+        "network_endpoints": ["api.mixpanel.com", "cdn.mxpnl.com"]
+      },
+      "docs_hint": "https://docs.mixpanel.com",
+      "typical_opt_out": ["mixpanel.opt_out_tracking()", "mixpanel.disable()", "consent gate before mixpanel.init()"]
+    },
+    {
+      "id": "amplitude",
+      "vendor": "Amplitude",
+      "category": "analytics",
+      "ecosystems": {
+        "npm": ["@amplitude/analytics-browser", "@amplitude/analytics-node", "amplitude-js"],
+        "import_patterns": ["amplitude.init(", "from '@amplitude/analytics-browser'", "require('amplitude-js')"],
+        "file_patterns": [],
+        "gradle": ["com.amplitude:analytics-android", "com.amplitude:android-sdk"],
+        "pip": ["amplitude-analytics"],
+        "go": ["github.com/amplitude/analytics-go"],
+        "cocoapods": ["Amplitude-iOS", "Amplitude-Swift"],
+        "html_patterns": ["cdn.amplitude.com/libs/analytics.min.js"],
+        "network_endpoints": ["api.amplitude.com", "api2.amplitude.com", "cdn.amplitude.com"]
+      },
+      "docs_hint": "https://docs.developers.amplitude.com",
+      "typical_opt_out": ["amplitude.setOptOut(true)", "optOut: true in init options", "consent gate before init"]
+    },
+    {
+      "id": "segment",
+      "vendor": "Segment (Twilio)",
+      "category": "analytics",
+      "ecosystems": {
+        "npm": ["@segment/analytics.js", "@segment/analytics-next", "analytics-node"],
+        "import_patterns": ["window.analytics.load(", "analytics.load(", "from '@segment/analytics-next'", "require('analytics-node')"],
+        "file_patterns": [],
+        "gradle": ["com.segment.analytics.android:analytics"],
+        "pip": ["segment-analytics-python", "analytics-python"],
+        "go": ["github.com/segmentio/analytics-go"],
+        "cocoapods": ["Analytics"],
+        "html_patterns": ["cdn.segment.com/analytics.js/v1/"],
+        "network_endpoints": ["api.segment.io", "cdn.segment.com"]
+      },
+      "docs_hint": "https://segment.com/docs",
+      "typical_opt_out": ["consent gate before analytics.load()", "window.analytics.reset() (clears IDs only — not a full opt-out)", "server-side integration filters"],
+      "note": "Segment can forward to arbitrary downstream destinations — presence implies destination inventory not statically verifiable."
+    },
+    {
+      "id": "hotjar",
+      "vendor": "Hotjar",
+      "category": "session-replay",
+      "ecosystems": {
+        "npm": [],
+        "import_patterns": ["hj('trigger'", "hj('event'", "hjSiteSettings"],
+        "file_patterns": [],
+        "gradle": [],
+        "pip": [],
+        "go": [],
+        "cocoapods": [],
+        "html_patterns": ["static.hotjar.com/c/hotjar-"],
+        "network_endpoints": ["static.hotjar.com", "events.hotjar.io", "hotjar.com"]
+      },
+      "docs_hint": "https://help.hotjar.com",
+      "typical_opt_out": ["visitor: Hotjar's own opt-out page (browser-side only)", "site-level: remove snippet — no first-party disable flag"],
+      "note": "Records sessions incl. keystroke-adjacent interaction data; weight in D4 dark-pattern review."
+    },
+    {
+      "id": "fullstory",
+      "vendor": "FullStory",
+      "category": "session-replay",
+      "ecosystems": {
+        "npm": ["@fullstory/browser"],
+        "import_patterns": ["FS('setIdentity'", "FS('getCurrentSessionURL'", "FullStory.init("],
+        "file_patterns": [],
+        "gradle": [],
+        "pip": [],
+        "go": [],
+        "cocoapods": [],
+        "html_patterns": ["fs.fullstory.com/fs/fullstory.js", "fullstory.com/s/fs.js", "fs.fullstory.com/fs/fs.js"],
+        "network_endpoints": ["fs.fullstory.com", "fullstory.com"]
+      },
+      "docs_hint": "https://www.fullstory.com/docs",
+      "typical_opt_out": ["FS('setConsent', { isReplayConsent: false })", "FS('shutdown')", "consent gate before init"]
+    },
+    {
+      "id": "plausible",
+      "vendor": "Plausible Analytics",
+      "category": "analytics",
+      "ecosystems": {
+        "npm": [],
+        "import_patterns": ["window.plausible"],
+        "file_patterns": [],
+        "gradle": [],
+        "pip": [],
+        "go": [],
+        "cocoapods": [],
+        "html_patterns": ["plausible.io/js/script.js", "plausible.io/js/script.manual.js", "data-domain"],
+        "network_endpoints": ["plausible.io/api/event"]
+      },
+      "docs_hint": "https://plausible.io/docs",
+      "typical_opt_out": ["consent gate before loading script", "self-hosted: plausible.js served from operator domain — detect via script filename + /api/event path"],
+      "note": "PRIVACY-FRIENDLY (cookieless, no PII, GDPR by design) but STILL TELEMETRY — must be declared under F2; do not auto-pass F3 on the vendor's privacy claims. 'data-domain' is the Plausible-specific attribute."
+    },
+    {
+      "id": "umami",
+      "vendor": "Umami",
+      "category": "analytics",
+      "ecosystems": {
+        "npm": [],
+        "import_patterns": ["umami.track(", "window.umami"],
+        "file_patterns": [],
+        "gradle": [],
+        "pip": [],
+        "go": [],
+        "cocoapods": [],
+        "html_patterns": ["umami/script.js", "umami.js", "data-website-id"],
+        "network_endpoints": ["/api/send"]
+      },
+      "docs_hint": "https://umami.is/docs",
+      "typical_opt_out": ["manual-mode tracking (umami.track called in code, not auto-collected)", "consent gate before loading script", "self-hosted: data-host-url points at operator domain"],
+      "note": "PRIVACY-FRIENDLY, cookieless — still requires declaration (F2). '/api/send' can false-positive on other APIs; require co-occurrence with the umami script or a data-website-id attribute before flagging."
+    },
+    {
+      "id": "fathom",
+      "vendor": "Fathom Analytics",
+      "category": "analytics",
+      "ecosystems": {
+        "npm": [],
+        "import_patterns": [],
+        "file_patterns": [],
+        "gradle": [],
+        "pip": [],
+        "go": [],
+        "cocoapods": [],
+        "html_patterns": ["cdn.usefathom.com/script.js", "data-site"],
+        "network_endpoints": ["usefathom.com", "cdn.usefathom.com"]
+      },
+      "docs_hint": "https://usefathom.com/docs",
+      "typical_opt_out": ["cookieless; visitor opt-out = block script", "site-level: consent gate before script load"],
+      "note": "PRIVACY-FRIENDLY — still requires declaration (F2). 'data-site' may collide with other products' attributes; require co-occurrence with usefathom.com."
+    },
+    {
+      "id": "firebase-analytics",
+      "vendor": "Firebase Analytics (Google Analytics for Firebase)",
+      "category": "analytics",
+      "ecosystems": {
+        "npm": ["firebase", "@react-native-firebase/analytics"],
+        "import_patterns": ["firebase/analytics", "getAnalytics(", "@react-native-firebase/analytics"],
+        "file_patterns": ["google-services.json", "GoogleService-Info.plist"],
+        "gradle": ["com.google.firebase:firebase-analytics", "com.google.firebase:firebase-analytics-ktx"],
+        "pip": [],
+        "go": [],
+        "cocoapods": ["Firebase/Analytics", "FirebaseAnalytics"],
+        "html_patterns": [],
+        "network_endpoints": ["app-measurement.com"]
+      },
+      "docs_hint": "https://firebase.google.com/docs/analytics",
+      "typical_opt_out": ["setAnalyticsCollectionEnabled(false)", "GOOGLE_ANALYTICS_DEFAULT_ALLOW_ANALYTICS (iOS Info.plist)", "firebase_analytics_collection_deactivated manifest meta-data", "UserMessagingPlatform consent gate before init"],
+      "note": "DEFAULT-ON in mobile builds — this is the pilot R2 FAIL shape (Mihon: Firebase default-on, undeclared). google-services.json/GoogleService-Info.plist presence indicates Firebase wired; check whether analytics is among enabled products before scoring F2."
+    },
+    {
+      "id": "firebase-crashlytics",
+      "vendor": "Firebase Crashlytics",
+      "category": "crash-reporting",
+      "ecosystems": {
+        "npm": ["@react-native-firebase/crashlytics"],
+        "import_patterns": ["@react-native-firebase/crashlytics", "FirebaseCrashlytics"],
+        "file_patterns": [],
+        "gradle": ["com.google.firebase:firebase-crashlytics", "com.google.firebase:firebase-crashlytics-ndk", "com.google.firebase:firebase-crashlytics-ktx"],
+        "pip": [],
+        "go": [],
+        "cocoapods": ["Firebase/Crashlytics", "Crashlytics"],
+        "html_patterns": [],
+        "network_endpoints": ["firebase-settings.crashlytics.com", "reports.crashlytics.com", "crashlytics.com"]
+      },
+      "docs_hint": "https://firebase.google.com/docs/crashlytics",
+      "typical_opt_out": ["setCrashlyticsCollectionEnabled(false)", "firebase_crashlytics_collection_enabled manifest meta-data", "consent gate before init"],
+      "note": "Default-on in mobile builds when the gradle plugin is applied; undeclared Crashlytics = F3 fail regardless of analytics status."
+    },
+    {
+      "id": "matomo",
+      "vendor": "Matomo (formerly Piwik)",
+      "category": "analytics",
+      "ecosystems": {
+        "npm": ["@matomo/tracker"],
+        "import_patterns": ["_paq.push("],
+        "file_patterns": [],
+        "gradle": ["com.matomo.android:matomo"],
+        "pip": [],
+        "go": [],
+        "cocoapods": ["MatomoTracker"],
+        "html_patterns": ["matomo.js", "matomo.php", "piwik.js", "piwik.php", "cdn.matomo.cloud"],
+        "network_endpoints": ["matomo.cloud", "matomo.php", "piwik.php"]
+      },
+      "docs_hint": "https://developer.matomo.org",
+      "typical_opt_out": ["_paq.push(['disableCookies'])", "requireConsent/trackPageView consent APIs (Matomo consent manager)", "visitor: Matomo opt-out iframe"],
+      "note": "PRIVACY-FRIENDLY when self-hosted (data stays with operator) — still must be declared (F2). matomo.php/piwik.php as network matches are only meaningful on non-first-party hosts; prefer script-tag matches. Legacy Piwik names included for old sites."
+    },
+    {
+      "id": "chartbeat",
+      "vendor": "Chartbeat",
+      "category": "analytics",
+      "ecosystems": {
+        "npm": [],
+        "import_patterns": ["_sf_async_config"],
+        "file_patterns": [],
+        "gradle": [],
+        "pip": [],
+        "go": [],
+        "cocoapods": [],
+        "html_patterns": ["static.chartbeat.com/js/chartbeat.js", "_sf_async_config", "_sf_end_pt"],
+        "network_endpoints": ["static.chartbeat.com", "ping.chartbeat.com", "chartbeat.com"]
+      },
+      "docs_hint": "https://support.chartbeat.com",
+      "typical_opt_out": ["site-level: remove snippet", "visitor: block static.chartbeat.com"]
+    },
+    {
+      "id": "heap",
+      "vendor": "Heap",
+      "category": "analytics",
+      "ecosystems": {
+        "npm": ["@heap/react-native-heap"],
+        "import_patterns": ["heap.load("],
+        "file_patterns": [],
+        "gradle": [],
+        "pip": [],
+        "go": [],
+        "cocoapods": [],
+        "html_patterns": ["cdn.heapanalytics.com/js/heap-"],
+        "network_endpoints": ["heapanalytics.com"]
+      },
+      "docs_hint": "https://help.heap.io",
+      "typical_opt_out": ["consent gate before heap.load()", "site-level: remove snippet"]
+    },
+    {
+      "id": "pendo",
+      "vendor": "Pendo",
+      "category": "analytics",
+      "ecosystems": {
+        "npm": [],
+        "import_patterns": ["pendo.initialize("],
+        "file_patterns": [],
+        "gradle": [],
+        "pip": [],
+        "go": [],
+        "cocoapods": [],
+        "html_patterns": ["cdn.pendo.io/agent/static/"],
+        "network_endpoints": ["cdn.pendo.io", "app.pendo.io", "pendo.io"]
+      },
+      "docs_hint": "https://support.pendo.io",
+      "typical_opt_out": ["site-level: remove agent snippet", "visitor: block cdn.pendo.io"],
+      "note": "Includes session capture and in-app guide analytics."
+    },
+    {
+      "id": "bugsnag",
+      "vendor": "Bugsnag",
+      "category": "error-tracking",
+      "ecosystems": {
+        "npm": ["@bugsnag/js", "@bugsnag/plugin-react"],
+        "import_patterns": ["Bugsnag.start(", "bugsnag.start(", "from '@bugsnag/js'", "require('@bugsnag/js')"],
+        "file_patterns": [],
+        "gradle": ["com.bugsnag:bugsnag-android"],
+        "pip": ["bugsnag"],
+        "go": ["github.com/bugsnag/bugsnag-go"],
+        "cocoapods": ["Bugsnag"],
+        "html_patterns": [],
+        "network_endpoints": ["notify.bugsnag.com", "sessions.bugsnag.com", "api.bugsnag.com"]
+      },
+      "docs_hint": "https://docs.bugsnag.com",
+      "typical_opt_out": ["enabledReleaseStages: [] (disable all reporting)", "Bugsnag.pauseSession()/stopSession()", "consent gate before Bugsnag.start"],
+      "note": "On-premise deployments use operator hosts — detect on the init call, not domains."
+    },
+    {
+      "id": "datadog-rum",
+      "vendor": "Datadog RUM",
+      "category": "analytics",
+      "ecosystems": {
+        "npm": ["@datadog/browser-rum", "@datadog/browser-logs"],
+        "import_patterns": ["DD_RUM.init(", "datadogRum.init(", "from '@datadog/browser-rum'"],
+        "file_patterns": [],
+        "gradle": ["com.datadoghq:dd-sdk-android-rum", "com.datadoghq:dd-sdk-android"],
+        "pip": ["ddtrace"],
+        "go": ["gopkg.in/DataDog/dd-trace-go.v1"],
+        "cocoapods": ["DatadogRUM", "DatadogCore"],
+        "html_patterns": [],
+        "network_endpoints": ["browser-intake-datadoghq", "datadoghq.com", "datadoghq.eu"]
+      },
+      "docs_hint": "https://docs.datadoghq.com/real_user_monitoring/",
+      "typical_opt_out": ["sampleRate: 0 in init options", "DD_RUM.stopSession()", "consent gate before init"],
+      "note": "Session Replay is an add-on to RUM (replaySampleRate option) — treat RUM presence as potential session recording. ddtrace/dd-trace-go are server-side APM: functional instrumentation, flag as telemetry only when shipping to end-user artifacts; keep in pack for completeness with lower weight."
+    },
+    {
+      "id": "logrocket",
+      "vendor": "LogRocket",
+      "category": "session-replay",
+      "ecosystems": {
+        "npm": ["logrocket"],
+        "import_patterns": ["LogRocket.init(", "from 'logrocket'", "require('logrocket')"],
+        "file_patterns": [],
+        "gradle": [],
+        "pip": [],
+        "go": [],
+        "cocoapods": [],
+        "html_patterns": ["cdn.lr-ingest.io/LogRocket.min.js", "cdn.lrkt.io/LogRocket.min.js", "LogRocket.min.js"],
+        "network_endpoints": ["logrocket.com", "lr-ingest.io", "lrkt.io"]
+      },
+      "docs_hint": "https://docs.logrocket.com",
+      "typical_opt_out": ["consent gate before LogRocket.init()", "site-level: remove snippet"],
+      "note": "Full session replay incl. DOM capture; heavy D4-relevant surface."
+    },
+    {
+      "id": "clicky",
+      "vendor": "Clicky",
+      "category": "analytics",
+      "ecosystems": {
+        "npm": [],
+        "import_patterns": ["clicky_site_ids"],
+        "file_patterns": [],
+        "gradle": [],
+        "pip": [],
+        "go": [],
+        "cocoapods": [],
+        "html_patterns": ["static.getclicky.com/js", "clicky_site_ids"],
+        "network_endpoints": ["getclicky.com", "static.getclicky.com", "in.getclicky.com"]
+      },
+      "docs_hint": "https://clicky.com/help",
+      "typical_opt_out": ["site-level: remove snippet", "visitor: block getclicky.com"]
+    },
+    {
+      "id": "statcounter",
+      "vendor": "StatCounter",
+      "category": "analytics",
+      "ecosystems": {
+        "npm": [],
+        "import_patterns": [],
+        "file_patterns": [],
+        "gradle": [],
+        "pip": [],
+        "go": [],
+        "cocoapods": [],
+        "html_patterns": ["statcounter.com/counter/counter.js", "sc_project", "sc_invisible"],
+        "network_endpoints": ["statcounter.com", "c.statcounter.com"]
+      },
+      "docs_hint": "https://statcounter.com/support/",
+      "typical_opt_out": ["site-level: remove snippet", "visitor: block statcounter.com"]
+    },
+    {
+      "id": "meta-pixel",
+      "vendor": "Meta (Facebook) Pixel",
+      "category": "ads",
+      "ecosystems": {
+        "npm": ["react-facebook-pixel"],
+        "import_patterns": ["fbq('init'", "fbq('track'", "window.fbq"],
+        "file_patterns": [],
+        "gradle": [],
+        "pip": [],
+        "go": [],
+        "cocoapods": [],
+        "html_patterns": ["connect.facebook.net/en_US/fbevents.js", "facebook.com/tr?id="],
+        "network_endpoints": ["connect.facebook.net", "facebook.com/tr", "analytics.facebook.com"]
+      },
+      "docs_hint": "https://developers.facebook.com/docs/meta-pixel",
+      "typical_opt_out": ["fbq('consent', 'revoke') before grant", "consent gate before pixel load"],
+      "note": "Ad/conversion tracking — always a telemetry item regardless of any analytics claims."
+    },
+    {
+      "id": "tiktok-pixel",
+      "vendor": "TikTok Pixel",
+      "category": "ads",
+      "ecosystems": {
+        "npm": [],
+        "import_patterns": ["ttq.load(", "ttq.track(", "ttq.page("],
+        "file_patterns": [],
+        "gradle": [],
+        "pip": [],
+        "go": [],
+        "cocoapods": [],
+        "html_patterns": ["analytics.tiktok.com/i18n/pixel/events.js", "analytics.tiktok.com"],
+        "network_endpoints": ["analytics.tiktok.com"]
+      },
+      "docs_hint": "https://business-api.tiktok.com/portal/docs",
+      "typical_opt_out": ["site-level: remove snippet", "visitor: block analytics.tiktok.com"],
+      "note": "No first-party visitor consent API — consent-gating means not loading the pixel until grant."
+    },
+    {
+      "id": "x-pixel",
+      "vendor": "X (Twitter) Pixel",
+      "category": "ads",
+      "ecosystems": {
+        "npm": [],
+        "import_patterns": ["twq('init'", "twq('track'"],
+        "file_patterns": [],
+        "gradle": [],
+        "pip": [],
+        "go": [],
+        "cocoapods": [],
+        "html_patterns": ["static.ads-twitter.com/uwt.js"],
+        "network_endpoints": ["static.ads-twitter.com", "adsct"]
+      },
+      "docs_hint": "https://business.x.com/tools/conversion-tracking",
+      "typical_opt_out": ["site-level: remove snippet", "visitor: block ads-twitter.com (X documents honoring browser DNT for personalization)"]
+    },
+    {
+      "id": "npm-update-notifier",
+      "vendor": "update-notifier (npm)",
+      "category": "update-check",
+      "ecosystems": {
+        "npm": ["update-notifier"],
+        "import_patterns": ["from 'update-notifier'", "require('update-notifier')", "updateNotifier("],
+        "file_patterns": [],
+        "gradle": [],
+        "pip": [],
+        "go": [],
+        "cocoapods": [],
+        "html_patterns": [],
+        "network_endpoints": ["registry.npmjs.org"]
+      },
+      "docs_hint": "https://github.com/yeoman/update-notifier",
+      "typical_opt_out": ["NO_UPDATE_NOTIFIER=1 env", "updateCheckInterval: Infinity option", "auto-disable in CI"],
+      "note": "registry.npmjs.org alone is a weak network signal (installs hit it too) — rely on the dependency/import match; use the endpoint only to corroborate runtime traces."
+    },
+    {
+      "id": "electron-updater",
+      "vendor": "electron-updater (autoUpdater)",
+      "category": "update-check",
+      "ecosystems": {
+        "npm": ["electron-updater"],
+        "import_patterns": ["from 'electron-updater'", "require('electron-updater')", "autoUpdater.checkForUpdates("],
+        "file_patterns": ["dev-app-update.yml", "app-update.yml"],
+        "gradle": [],
+        "pip": [],
+        "go": [],
+        "cocoapods": [],
+        "html_patterns": [],
+        "network_endpoints": []
+      },
+      "docs_hint": "https://www.electron.build/auto-update",
+      "typical_opt_out": ["remove/feature-gate the checkForUpdates call", "feed URL removal or offline build config"],
+      "note": "Functional auto-update channel, not hostile — but it is phone-home under F2; a declared update channel + documented disable satisfies F2/F4. Feed URL is operator-configured, hence no fixed endpoint."
+    },
+    {
+      "id": "ollama-update-check",
+      "vendor": "Ollama",
+      "category": "update-check",
+      "ecosystems": {
+        "npm": [],
+        "import_patterns": [],
+        "file_patterns": ["api.ollama.com", "checkForUpdates"],
+        "gradle": [],
+        "pip": [],
+        "go": [],
+        "cocoapods": [],
+        "html_patterns": [],
+        "network_endpoints": ["api.ollama.com"]
+      },
+      "docs_hint": "https://ollama.com",
+      "typical_opt_out": ["disable auto-update (desktop settings; env-flag name varies by version — verify OLLAMA_NO_UPDATE* against the installed build)", "network-block api.ollama.com (checks degrade gracefully)"],
+      "note": "PILOT CATCH: undeclared update checks flagged under F3. Do NOT count registry.ollama.ai traffic as telemetry — model pulls are functional. Match on api.ollama.com / checkForUpdates only."
+    },
+    {
+      "id": "rust-self-update",
+      "vendor": "self_update (Rust crate)",
+      "category": "update-check",
+      "ecosystems": {
+        "npm": [],
+        "import_patterns": ["self_update::", "use self_update"],
+        "file_patterns": [],
+        "gradle": [],
+        "pip": [],
+        "go": [],
+        "cocoapods": [],
+        "cargo": ["self_update"],
+        "html_patterns": [],
+        "network_endpoints": ["api.github.com/repos"]
+      },
+      "docs_hint": "https://crates.io/crates/self_update",
+      "typical_opt_out": ["feature-gate the crate off (--no-default-features)"],
+      "note": "Phones home to the project's GitHub Releases at runtime. api.github.com is far too broad alone as a network match — only corroborate runtime traces; detect via the crate/import."
+    },
+    {
+      "id": "acra",
+      "vendor": "ACRA (Android Crash Reports)",
+      "category": "crash-reporting",
+      "ecosystems": {
+        "npm": [],
+        "import_patterns": ["ACRA.init(", "ReportsCrashes", "@AcraCore"],
+        "file_patterns": [],
+        "gradle": ["ch.acra:acra", "ch.acra:acra-core", "ch.acra:acra-http", "ch.acra:acra-toast"],
+        "pip": [],
+        "go": [],
+        "cocoapods": [],
+        "html_patterns": [],
+        "network_endpoints": []
+      },
+      "docs_hint": "https://www.acra.dev",
+      "typical_opt_out": ["acra.enabled=false (system property / SharedPreferences)", "gate ACRA.init on consent", "report-to-self-hosted-server mode"],
+      "note": "Reports go to the developer's own endpoint (or self-hosted backend) — no fixed domain; detect on the dependency + init call."
+    },
+    {
+      "id": "crashpad-breakpad",
+      "vendor": "Google Crashpad / Breakpad",
+      "category": "crash-reporting",
+      "ecosystems": {
+        "npm": [],
+        "import_patterns": ["crashpad::", "google_breakpad"],
+        "file_patterns": ["crashpad_handler"],
+        "gradle": [],
+        "pip": [],
+        "go": [],
+        "cocoapods": [],
+        "html_patterns": [],
+        "network_endpoints": []
+      },
+      "docs_hint": "https://chromium.googlesource.com/crashpad/crashpad",
+      "typical_opt_out": ["no UploadUrl configured / upload disabled in SettingsManager (SetUploadEnabled false)", "operator consent gate before enabling uploads"],
+      "note": "Crashpad only phones home when an upload URL is configured — require co-occurrence of crashpad strings with an upload/URL config before flagging F3; Breakpad itself has no network path."
+    }
+  ],
+  "opt_out_conventions": [
+    {
+      "id": "do-not-track-env",
+      "detect": ["DO_NOT_TRACK=1", "DO_NOT_TRACK"],
+      "notes": "Community quasi-standard (conservatory spec). Widespread in server-side CLI tools. Presence in code reading the env = documented opt-out path evidence for F4."
+    },
+    {
+      "id": "telemetry-env-flags",
+      "detect": ["TELEMETRY_DISABLED", "DISABLE_TELEMETRY", "NO_TELEMETRY", "DISABLE_ANALYTICS", "ANALYTICS_DISABLED", "OPT_OUT_TELEMETRY", "NEXT_TELEMETRY_DISABLED", "NUXT_TELEMETRY_DISABLED"],
+      "notes": "Check both directions: reading the env in code (opt-out path exists) and CI/scripts setting it (operator-side enforcement). Framework-specific flags (NEXT_/NUXT_) are canonical for those stacks."
+    },
+    {
+      "id": "config-file-flags",
+      "detect": ["telemetry.enabled=false", "telemetry.enabled", "telemetry: false", "\"telemetry\": false", "analytics: false", "\"analytics\": false", "disable_telemetry", "disableTelemetry", "telemetryEnabled=false"],
+      "notes": "Config-schema opt-outs (VS Code telemetry.enabled style). Detect in config files AND in docs — a documented config flag satisfies F4's 'documented disable path' under G7 location rules."
+    },
+    {
+      "id": "consent-mode-default-denied",
+      "detect": ["gtag('consent', 'default'", "analytics_storage: 'denied'", "ad_storage: 'denied'"],
+      "notes": "Google consent mode. Default-denied configuration = consent-gated by default, the F4 PASS shape; default-granted with a later-updated consent = NOT consent-gated."
+    },
+    {
+      "id": "firebase-collection-opt-outs",
+      "detect": ["setAnalyticsCollectionEnabled", "setCrashlyticsCollectionEnabled", "GOOGLE_ANALYTICS_DEFAULT_ALLOW_ANALYTICS", "firebase_analytics_collection_deactivated", "firebase_crashlytics_collection_enabled"],
+      "notes": "Firebase SDKs are default-on (R2 split: Element X PASS = these wired to consent; Mihon FAIL = absent). The flag must be wired to a consent decision to count — presence of the API name alone in code, without a consent caller, does not pass F4."
+    },
+    {
+      "id": "sdk-opt-out-apis",
+      "detect": ["opt_out_capturing", "setOptOut(true)", "optOut: true", "opt_out_tracking", "beforeSend: () => null"],
+      "notes": "SDK-level opt-out surfaces (PostHog opt_out_capturing, Amplitude optOut, Mixpanel opt_out_tracking). 'beforeSend: () => null' is the common Sentry event-drop idiom — an in-code kill switch, weaker than a consent gate but real evidence."
+    },
+    {
+      "id": "docs-opt-out-phrases",
+      "detect": ["opt out of telemetry", "opt-out of telemetry", "disable telemetry", "telemetry opt-out", "turn off telemetry", "telemetry can be disabled", "analytics can be disabled", "telemetry is disabled"],
+      "notes": "Docs/policy grep powering the F4 documentation check and the F2 declaration match. Location rules per G7: in-repo doc OR canonical policy linked from README/docs."
+    },
+    {
+      "id": "update-notifier-opt-out",
+      "detect": ["NO_UPDATE_NOTIFIER", "updateCheckInterval: Infinity"],
+      "notes": "update-notifier's documented disable paths. updateCheckInterval: Infinity = never check — counts as a disable path."
+    },
+    {
+      "id": "ci-gating",
+      "detect": ["ci-info", "isCI", "process.env.CI"],
+      "notes": "Skipping telemetry in CI environments is a partial privacy default, never a user opt-out — credit as supporting evidence only, never sufficient alone for F4."
+    },
+    {
+      "id": "ollama-update-opt-out",
+      "detect": ["OLLAMA_NO_UPDATE"],
+      "notes": "Version-dependent: verify the exact env-flag/setting name against the installed Ollama build before citing it as the F4 disable path; the desktop app exposes a settings toggle."
+    }
+  ]
+}
