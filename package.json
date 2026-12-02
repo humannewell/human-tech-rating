@@ -1,0 +1,26 @@
+{
+  "name": "human-tech-rating",
+  "version": "0.1.0",
+  "description": "Scanner for the humannewell Human-Tech Registry — automated human-tech criteria for OSS repositories.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "packageManager": "pnpm@12.15.0",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0",
+    "vitest": "^3.0.0"
+  },
+  "pnpm": {
+    "allowBuilds": {
+      "esbuild": true
+    }
+  }
+}
